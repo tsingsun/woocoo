@@ -9,7 +9,7 @@ require (
 	github.com/gin-contrib/cors v1.7.13
 	github.com/gin-gonic/gin v1.13.0
 	github.com/go-viper/mapstructure/v2 v2.6.0
-	github.com/golang-jwt/jwt/v5 v5.2.2
+	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/hashicorp/go-envparse v0.1.0
 	github.com/klauspost/compress v1.17.9
 	github.com/knadh/koanf/parsers/yaml v1.1.1

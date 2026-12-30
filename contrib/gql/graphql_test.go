@@ -49,7 +49,7 @@ func (mr *MockResponse) MarshalGQL(w io.Writer) {
 }
 
 var gqlSchemaMock = graphql.ExecutableSchemaMock{
-	ComplexityFunc: func(typeName string, fieldName string, childComplexity int, args map[string]any) (int, bool) {
+	ComplexityFunc: func(ctx context.Context, typeName string, fieldName string, childComplexity int, args map[string]any) (int, bool) {
 		panic("mock out the Complexity method")
 	},
 	ExecFunc: func(ctx context.Context) graphql.ResponseHandler {
@@ -194,7 +194,9 @@ web:
 		r := httptest.NewRequest("GET", "/graphql", nil)
 		w := httptest.NewRecorder()
 		g2.ServeHTTP(w, r)
-		assert.Equal(t, http.StatusBadRequest, w.Code)
+		// gqlgen v0.17.98: default response content type is application/json(#3723),
+		// the protocol error status is 422 instead of the graphql-response+json 400.
+		assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
 	})
 }
 
@@ -266,7 +268,7 @@ web:
 	srv := web.New(web.WithConfiguration(cfg.Sub("web")),
 		web.WithMiddlewareNewFunc(graphqlHandlerName, Middleware))
 	mock := graphql.ExecutableSchemaMock{
-		ComplexityFunc: func(typeName string, fieldName string, childComplexity int, args map[string]any) (int, bool) {
+		ComplexityFunc: func(ctx context.Context, typeName string, fieldName string, childComplexity int, args map[string]any) (int, bool) {
 			panic("mock out the Complexity method")
 		},
 		ExecFunc: func(ctx context.Context) graphql.ResponseHandler {
@@ -410,7 +412,7 @@ web:
 		}
 	`})
 	mock := graphql.ExecutableSchemaMock{
-		ComplexityFunc: func(typeName string, fieldName string, childComplexity int, args map[string]any) (int, bool) {
+		ComplexityFunc: func(ctx context.Context, typeName string, fieldName string, childComplexity int, args map[string]any) (int, bool) {
 			panic("mock out the Complexity method")
 		},
 		ExecFunc: func(ctx context.Context) graphql.ResponseHandler {
@@ -459,7 +461,7 @@ web:
 		r := reuqest("/query", "1")
 		r.Header.Set("panic", "1")
 		srv.Router().ServeHTTP(w, r)
-		assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+		assert.Equal(t, http.StatusInternalServerError, w.Code)
 		assert.Contains(t, w.Body.String(), expectedPanic)
 	})
 	t.Run("panic err", func(t *testing.T) {
@@ -467,7 +469,7 @@ web:
 		r := reuqest("/query", "1")
 		r.Header.Set("panicerr", "1")
 		srv.Router().ServeHTTP(w, r)
-		assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+		assert.Equal(t, http.StatusInternalServerError, w.Code)
 		assert.Contains(t, w.Body.String(), expectedPanicErr.Error())
 	})
 	t.Run("reject", func(t *testing.T) {
@@ -569,7 +571,7 @@ web:
 		}
 	`})
 	mock := graphql.ExecutableSchemaMock{
-		ComplexityFunc: func(typeName string, fieldName string, childComplexity int, args map[string]any) (int, bool) {
+		ComplexityFunc: func(ctx context.Context, typeName string, fieldName string, childComplexity int, args map[string]any) (int, bool) {
 			panic("mock out the Complexity method")
 		},
 		ExecFunc: func(ctx context.Context) graphql.ResponseHandler {
@@ -603,7 +605,7 @@ web:
 		r := reuqest("/query", "1")
 		r.Header.Add("panic", "1")
 		srv.Router().ServeHTTP(w, r)
-		assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+		assert.Equal(t, http.StatusInternalServerError, w.Code)
 		var rt graphql.Response
 		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &rt), w.Body.String())
 		assert.Len(t, rt.Errors, 1)
@@ -614,7 +616,7 @@ web:
 		r := reuqest("/query", "1")
 		r.Header.Add("panicerr", "1")
 		srv.Router().ServeHTTP(w, r)
-		assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+		assert.Equal(t, http.StatusInternalServerError, w.Code)
 		var rt graphql.Response
 		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &rt))
 		assert.Len(t, rt.Errors, 1)
@@ -648,7 +650,7 @@ web:
 		}
 	`})
 	mock := graphql.ExecutableSchemaMock{
-		ComplexityFunc: func(typeName string, fieldName string, childComplexity int, args map[string]any) (int, bool) {
+		ComplexityFunc: func(ctx context.Context, typeName string, fieldName string, childComplexity int, args map[string]any) (int, bool) {
 			panic("mock out the Complexity method")
 		},
 		ExecFunc: func(ctx context.Context) graphql.ResponseHandler {
@@ -795,7 +797,7 @@ web:
 		}
 	`})
 	mock := graphql.ExecutableSchemaMock{
-		ComplexityFunc: func(typeName string, fieldName string, childComplexity int, args map[string]any) (int, bool) {
+		ComplexityFunc: func(ctx context.Context, typeName string, fieldName string, childComplexity int, args map[string]any) (int, bool) {
 			panic("mock out the Complexity method")
 		},
 		ExecFunc: func(ctx context.Context) graphql.ResponseHandler {
@@ -900,7 +902,7 @@ web:
 		}
 	`})
 	mock := graphql.ExecutableSchemaMock{
-		ComplexityFunc: func(typeName string, fieldName string, childComplexity int, args map[string]any) (int, bool) {
+		ComplexityFunc: func(ctx context.Context, typeName string, fieldName string, childComplexity int, args map[string]any) (int, bool) {
 			panic("mock out the Complexity method")
 		},
 		ExecFunc: func(ctx context.Context) graphql.ResponseHandler {
@@ -1003,7 +1005,7 @@ web:
 		}
 	`})
 	mock := graphql.ExecutableSchemaMock{
-		ComplexityFunc: func(typeName string, fieldName string, childComplexity int, args map[string]any) (int, bool) {
+		ComplexityFunc: func(ctx context.Context, typeName string, fieldName string, childComplexity int, args map[string]any) (int, bool) {
 			panic("mock out the Complexity method")
 		},
 		ExecFunc: func(ctx context.Context) graphql.ResponseHandler {

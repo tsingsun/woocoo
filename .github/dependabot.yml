@@ -16,14 +16,6 @@ updates:
     directory: /contrib/gql/
     schedule:
       interval: monthly
-  - package-ecosystem: gomod
-    directory: /contrib/polarismesh/
-    schedule:
-      interval: monthly
-  - package-ecosystem: gomod
-    directory: /cmd/woco/
-    schedule:
-      interval: monthly
   - package-ecosystem: "npm"
     directory: "/docs"
     schedule:

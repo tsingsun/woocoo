@@ -2,7 +2,6 @@ package csrf
 
 import (
 	"net/http/httptest"
-	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -69,12 +68,16 @@ func TestCSRF(t *testing.T) {
 		srv.ServeHTTP(w, r)
 		assert.Equal(t, 200, w.Code)
 		assert.Contains(t, w.Body.String(), "test")
-		assert.NotEmpty(t, w.Header().Get("Set-Cookie"))
+		// token/cookie 模型已移除, 不再下发 cookie
+		assert.Empty(t, w.Header().Get("Set-Cookie"))
+		// X-CSRF-Token 响应头仍下发随机值, 兼容既有前端取头逻辑
+		assert.NotEmpty(t, w.Header().Get("X-CSRF-Token"))
 	})
-	t.Run("cookie", func(t *testing.T) {
+	t.Run("fetchMetadata", func(t *testing.T) {
 		srv.Use(CSRF().ApplyFunc(conf.NewFromStringMap(map[string]any{
 			"authKey":        "test",
 			"trustedOrigins": []string{"localhost"},
+			// cookie 配置仅为兼容保留, 实际不参与校验
 			"cookie": map[string]any{
 				"name":     "test",
 				"path":     "/",
@@ -85,46 +88,57 @@ func TestCSRF(t *testing.T) {
 				"sameSite": "2",
 			},
 		})))
-		srv.GET("/cookie/", func(c *gin.Context) {
+		srv.GET("/fetch/", func(c *gin.Context) {
 			c.String(200, "test")
 		})
-		srv.POST("/cookie/", func(c *gin.Context) {
+		srv.POST("/fetch/", func(c *gin.Context) {
 			c.String(200, "upload")
 		})
 
-		r := httptest.NewRequest("GET", "/cookie/", nil)
-		w := httptest.NewRecorder()
+		r := httptest.NewRequest("GET", "/fetch/", nil)
+		w = httptest.NewRecorder()
 		srv.ServeHTTP(w, r)
 		assert.Equal(t, 200, w.Code)
-		assert.Contains(t, w.Body.String(), "test")
 		token := w.Header().Get("X-CSRF-Token")
 		assert.NotEmpty(t, token)
 
-		gck := w.Header().Get("Set-Cookie")
-		r = httptest.NewRequest("POST", "/cookie/", nil)
-		r.Header.Set("Cookie", gck)
-		r.Header.Set("X-CSRF-Token", token)
+		// 无 Sec-Fetch-Site 且无 Origin 的请求视为非浏览器请求, 放行
+		r = httptest.NewRequest("POST", "/fetch/", nil)
 		w = httptest.NewRecorder()
 		srv.ServeHTTP(w, r)
-		assert.Equal(t, 403, w.Code, "origin or referer check not pass")
+		assert.Equal(t, 200, w.Code)
 
-		r = httptest.NewRequest("POST", "/cookie/", nil)
+		// 同源请求放行
+		r = httptest.NewRequest("POST", "/fetch/", nil)
 		r.Host = "localhost"
-		r.Header.Set("Cookie", gck)
 		r.Header.Set("Origin", "http://localhost/")
 		r.Header.Set("X-CSRF-Token", token)
 		w = httptest.NewRecorder()
 		srv.ServeHTTP(w, r)
 		assert.Equal(t, 200, w.Code)
 
-		ps := strings.Split(gck, ";")
-		ps[0] = "_gorilla_csrf=" + "wrong"
-		wrongCookie := strings.Join(ps, ";")
-		r = httptest.NewRequest("POST", "/cookie/", nil)
-		r.Header.Set("Cookie", wrongCookie)
+		// 跨域请求(Sec-Fetch-Site: cross-site)被拒
+		r = httptest.NewRequest("POST", "/fetch/", nil)
+		r.Header.Set("Sec-Fetch-Site", "cross-site")
+		r.Header.Set("Origin", "http://evil.com")
 		w = httptest.NewRecorder()
 		srv.ServeHTTP(w, r)
 		assert.Equal(t, 403, w.Code)
+
+		// 跨域 Origin 且无 Sec-Fetch-Site(旧浏览器)被拒
+		r = httptest.NewRequest("POST", "/fetch/", nil)
+		r.Header.Set("Origin", "http://evil.com")
+		w = httptest.NewRecorder()
+		srv.ServeHTTP(w, r)
+		assert.Equal(t, 403, w.Code)
+
+		// trustedOrigins 中 schema-less 的 origin 按 https 前缀放行
+		r = httptest.NewRequest("POST", "/fetch/", nil)
+		r.Header.Set("Sec-Fetch-Site", "cross-site")
+		r.Header.Set("Origin", "https://localhost")
+		w = httptest.NewRecorder()
+		srv.ServeHTTP(w, r)
+		assert.Equal(t, 200, w.Code)
 	})
 	t.Run("skip", func(t *testing.T) {
 		srv.Use(CSRF().ApplyFunc(conf.NewFromStringMap(map[string]any{

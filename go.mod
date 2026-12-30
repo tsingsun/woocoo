@@ -3,13 +3,13 @@ module github.com/tsingsun/woocoo
 go 1.26.0
 
 require (
+	filippo.io/csrf v0.2.1
 	github.com/alicebob/miniredis/v2 v2.33.0
 	github.com/cespare/xxhash/v2 v2.3.0
 	github.com/gin-contrib/cors v1.7.6
 	github.com/gin-gonic/gin v1.13.0
 	github.com/go-viper/mapstructure/v2 v2.4.0
 	github.com/golang-jwt/jwt/v5 v5.2.2
-	github.com/gorilla/csrf v1.7.3
 	github.com/hashicorp/go-envparse v0.1.0
 	github.com/klauspost/compress v1.17.9
 	github.com/knadh/koanf/parsers/yaml v1.1.1
@@ -48,7 +48,6 @@ require (
 	github.com/go-playground/validator/v10 v10.30.3 // indirect
 	github.com/goccy/go-json v0.10.6 // indirect
 	github.com/goccy/go-yaml v1.19.2 // indirect
-	github.com/gorilla/securecookie v1.1.2 // indirect
 	github.com/json-iterator/go v1.1.12 // indirect
 	github.com/klauspost/cpuid/v2 v2.3.0 // indirect
 	github.com/knadh/koanf/maps v0.1.3 // indirect

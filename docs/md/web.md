@@ -328,9 +328,46 @@ cors:
 
 更多的额外的配置可参考[github](https://github.com/gin-contrib/cors)中的`cors.Config`,对应在配置文件中加入即可.
 
-关于CORS的参考: 
+关于CORS的参考:
 
 [预检请求](https://developer.chrome.com/blog/private-network-access-preflight?hl=zh-cn)
+
+## CSRF
+
+CSRF(跨站请求伪造)防护中间件基于[filippo.io/csrf](https://filippo.io/csrf)实现(与Go 1.25标准库`http.CrossOriginProtection`同源的校验逻辑),采用浏览器Fetch Metadata头校验模型,不使用token与cookie.
+
+**1. 校验模型** — 对非安全方法执行检查(GET/HEAD/OPTIONS始终放行),按以下顺序判断:
+
+- 请求带`Sec-Fetch-Site`头(2023年起所有浏览器支持): `same-origin`/`none`放行,其余值拒绝.
+- 无`Sec-Fetch-Site`但带`Origin`头: Origin的host与请求Host一致则放行;不一致时若命中`trustedOrigins`则放行,否则拒绝(对应旧浏览器场景).
+- 两头均缺失: 视为同源请求或非浏览器请求(如服务间HTTP调用),放行.
+
+**2. 配置** —
+
+```yaml
+csrf:
+  exclude: ["/api/public/"]
+  trustedOrigins:
+    - "https://other.example.com"
+```
+
+- `exclude`: 跳过校验的路径列表,路径格式与`url.URL.Path`一致,以`/`开头并以`/`结尾.
+- `trustedOrigins`: 额外放行的Origin列表,格式为`scheme://host[:port]`;不带scheme的主机名(如`example.com`)会自动按`https://`前缀处理,需允许HTTP来源时必须显式写`scheme://`.
+
+**3. 兼容性配置** — 自gorilla/csrf迁移后,以下配置仅为兼容保留,不再参与校验:
+
+- `authKey`: 原签名密钥,token签名模型已移除,可留空或删除.
+- `tokenLength`: 无token生成,无效.
+- `cookie`节点: 不再下发CSRF cookie,整个节点无效.
+- `requestHeader`: 仅决定GET响应中token头的名称,默认`X-CSRF-Token`.
+
+**4. 前端兼容** — GET请求响应仍携带`X-CSRF-Token`头(值为随机串),前端无需修改;请求时携带的token不再被校验,可以不再传递.
+
+**5. 与gorilla/csrf的行为差异** — 需要在升级时评估:
+
+- 非浏览器请求(无`Sec-Fetch-Site`与`Origin`)不再被拦截,服务间调用无需传token.
+- 旧浏览器(2020年前,无`Origin`头)的跨域请求不再被拦截,建议配合HSTS缓解.
+- CSRF防护不再依赖`AuthKey`,authKey泄露不再是风险项;同理不要将token校验用于身份鉴别之外的用途.
 
 ## 签名HTTP
 

@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/gorilla/csrf"
+	csrf "filippo.io/csrf/gorilla"
 	"github.com/tsingsun/woocoo/pkg/conf"
 	"github.com/tsingsun/woocoo/web/handler"
 )
@@ -20,6 +20,8 @@ type Config struct {
 	// Optional. Default value 32.
 	TokenLength uint8 `yaml:"tokenLength"`
 
+	// AuthKey is kept only for configuration compatibility; the underlying
+	// filippo.io/csrf implementation no longer uses signed tokens.
 	AuthKey string `json:"authKey" yaml:"authKey"`
 	// Default: X-CSRF-Token
 	RequestHeader  string        `json:"requestHeader" yaml:"requestHeader"`
@@ -27,6 +29,8 @@ type Config struct {
 	TrustedOrigins []string      `json:"trustedOrigins" yaml:"trustedOrigins"`
 }
 
+// CookieConfig is kept only for configuration compatibility; cookie-based
+// token submission is no longer used by the underlying implementation.
 type CookieConfig struct {
 	Name     string        `json:"name" yaml:"name"`
 	Path     string        `json:"path" yaml:"path"`
@@ -101,14 +105,14 @@ func (mw *Middleware) ApplyFunc(cfg *conf.Configuration) gin.HandlerFunc {
 		if mw.config.Cookie.SameSite != 0 {
 			opts = append(opts, csrf.SameSite(csrf.SameSiteMode(mw.config.Cookie.SameSite)))
 		}
-		if mw.config.TrustedOrigins != nil {
-			opts = append(opts, csrf.TrustedOrigins(mw.config.TrustedOrigins))
-		}
+	}
+	if mw.config.TrustedOrigins != nil {
+		opts = append(opts, csrf.TrustedOrigins(mw.config.TrustedOrigins))
 	}
 	opts = append(opts, csrf.ErrorHandler(
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			c := r.Context().Value(gin.ContextKey).(*gin.Context)
-			c.AbortWithError(http.StatusForbidden, r.Context().Value("gorilla.csrf.Error").(error)) // nolint: errcheck
+			c.AbortWithError(http.StatusForbidden, csrf.FailureReason(r)) // nolint: errcheck
 		})),
 	)
 	protect := csrf.Protect([]byte(mw.config.AuthKey), opts...)

@@ -5,7 +5,7 @@ go 1.26.10
 require (
 	github.com/99designs/gqlgen v0.17.68
 	github.com/gin-gonic/gin v1.13.0
-	github.com/golang-jwt/jwt/v5 v5.2.2
+	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/gorilla/websocket v1.5.0
 	github.com/stretchr/testify v1.12.1
 	github.com/tsingsun/woocoo v0.7.1

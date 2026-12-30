@@ -52,7 +52,7 @@ jobs:
         go: ['1.26','1.27']
     steps:
     - uses: actions/checkout@v6
-    - uses: actions/setup-go@v6
+    - uses: actions/setup-go@v7
       with:
         go-version: ${{ matrix.go }}
 

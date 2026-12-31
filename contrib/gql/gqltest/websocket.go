@@ -1,10 +1,11 @@
 package gqltest
 
 import (
+	"context"
 	"encoding/json"
-	"github.com/gorilla/websocket"
 	"net/http"
-	"strings"
+
+	"github.com/coder/websocket"
 )
 
 type HeaderFunc func(h *http.Header)
@@ -15,18 +16,20 @@ func WsConnect(url string, hfs ...HeaderFunc) *websocket.Conn {
 
 func WsConnectWithSubprocotol(url, subprocotol string, hfs ...HeaderFunc) *websocket.Conn {
 	h := make(http.Header)
-	if subprocotol != "" {
-		h.Add("Sec-WebSocket-Protocol", subprocotol)
-	}
 	for _, hf := range hfs {
 		hf(&h)
 	}
-	c, resp, err := websocket.DefaultDialer.Dial(strings.ReplaceAll(url, "http://", "ws://"), h)
+	var subs []string
+	if subprocotol != "" {
+		subs = []string{subprocotol}
+	}
+	c, _, err := websocket.Dial(context.Background(), url, &websocket.DialOptions{
+		HTTPHeader:   h,
+		Subprotocols: subs,
+	})
 	if err != nil {
 		panic(err)
 	}
-	_ = resp.Body.Close()
-
 	return c
 }
 
@@ -65,9 +68,33 @@ const (
 
 // ReadOp reads an operation message from the websocket connection
 func ReadOp(conn *websocket.Conn) OperationMessage {
-	var msg OperationMessage
-	if err := conn.ReadJSON(&msg); err != nil {
+	msg, err := ReadOpCtx(context.Background(), conn)
+	if err != nil {
 		panic(err)
 	}
 	return msg
+}
+
+// ReadOpCtx reads an operation message from the websocket connection,
+// returning the error instead of panicking; the connection becomes
+// unusable after ctx cancellation or any read error.
+func ReadOpCtx(ctx context.Context, conn *websocket.Conn) (OperationMessage, error) {
+	_, data, err := conn.Read(ctx)
+	if err != nil {
+		return OperationMessage{}, err
+	}
+	var msg OperationMessage
+	if err := json.Unmarshal(data, &msg); err != nil {
+		return OperationMessage{}, err
+	}
+	return msg, nil
+}
+
+// WriteOp writes an operation message to the websocket connection
+func WriteOp(conn *websocket.Conn, msg OperationMessage) error {
+	data, err := json.Marshal(msg)
+	if err != nil {
+		return err
+	}
+	return conn.Write(context.Background(), websocket.MessageText, data)
 }

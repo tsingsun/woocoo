@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/99designs/gqlgen/graphql/handler/testserver"
 	"github.com/99designs/gqlgen/graphql/handler/transport"
+	"github.com/coder/websocket"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -55,13 +56,13 @@ func TestSubscription(t *testing.T) {
 		c := gqltest.WsConnect("ws://"+hsrv.ServerOptions().Addr+"/graphql/query", func(h *http.Header) {
 			h.Add("Authorization", "Bearer "+token)
 		})
-		defer c.Close()
+		defer c.Close(websocket.StatusNormalClosure, "")
 
-		require.NoError(t, c.WriteJSON(&gqltest.OperationMessage{Type: gqltest.ConnectionInitMsg}))
+		require.NoError(t, gqltest.WriteOp(c, gqltest.OperationMessage{Type: gqltest.ConnectionInitMsg}))
 		assert.Equal(t, gqltest.ConnectionAckMsg, gqltest.ReadOp(c).Type)
 		assert.Equal(t, gqltest.ConnectionKeepAliveMsg, gqltest.ReadOp(c).Type)
 
-		require.NoError(t, c.WriteJSON(&gqltest.OperationMessage{
+		require.NoError(t, gqltest.WriteOp(c, gqltest.OperationMessage{
 			Type:    gqltest.StartMsg,
 			ID:      "test_1",
 			Payload: json.RawMessage(`{"query": "subscription { name }"}`),
@@ -79,22 +80,23 @@ func TestSubscription(t *testing.T) {
 		require.Equal(t, "test_1", msg.ID, string(msg.Payload))
 		require.Equal(t, `{"data":{"name":"test"}}`, string(msg.Payload))
 
-		require.NoError(t, c.WriteJSON(&gqltest.OperationMessage{Type: gqltest.StopMsg, ID: "test_1"}))
+		require.NoError(t, gqltest.WriteOp(c, gqltest.OperationMessage{Type: gqltest.StopMsg, ID: "test_1"}))
 
 		msg = gqltest.ReadOp(c)
 		require.Equal(t, gqltest.CompleteMsg, msg.Type)
 		require.Equal(t, "test_1", msg.ID)
 
 		// At this point we should be done and should not receive another message.
-		c.SetReadDeadline(time.Now().UTC().Add(1 * time.Millisecond))
+		rctx, rcancel := context.WithTimeout(context.Background(), 1*time.Millisecond)
+		defer rcancel()
 
-		err := c.ReadJSON(&msg)
+		_, err := gqltest.ReadOpCtx(rctx, c)
 		if err == nil {
 			// This should not send a second close message for the same id.
 			require.NotEqual(t, gqltest.CompleteMsg, msg.Type)
 			require.NotEqual(t, "test_1", msg.ID)
 		} else {
-			assert.Contains(t, err.Error(), "timeout")
+			assert.Contains(t, err.Error(), "deadline exceeded")
 		}
 
 	})

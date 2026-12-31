@@ -4,9 +4,9 @@ go 1.26.10
 
 require (
 	github.com/99designs/gqlgen v0.17.98
+	github.com/coder/websocket v1.8.15
 	github.com/gin-gonic/gin v1.13.0
 	github.com/golang-jwt/jwt/v5 v5.4.0
-	github.com/gorilla/websocket v1.5.0
 	github.com/stretchr/testify v1.12.1
 	github.com/tsingsun/woocoo v0.7.8-0.20261230090849-279c663024f5
 	github.com/vektah/gqlparser/v2 v2.5.64
@@ -19,7 +19,6 @@ require (
 	github.com/bytedance/sonic v1.15.2 // indirect
 	github.com/bytedance/sonic/loader v0.5.1 // indirect
 	github.com/cloudwego/base64x v0.1.7 // indirect
-	github.com/coder/websocket v1.8.15 // indirect
 	github.com/fsnotify/fsnotify v1.9.0 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.13 // indirect
 	github.com/gin-contrib/cors v1.7.13 // indirect

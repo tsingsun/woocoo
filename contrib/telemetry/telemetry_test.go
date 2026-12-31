@@ -2,6 +2,7 @@ package telemetry
 
 import (
 	"context"
+	"io"
 	"os"
 	"testing"
 	"time"
@@ -13,7 +14,7 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/exporters/prometheus"
-	"go.opentelemetry.io/otel/exporters/zipkin"
+	"go.opentelemetry.io/otel/exporters/stdout/stdouttrace"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -106,7 +107,7 @@ func TestNewConfig(t *testing.T) {
 				opts: func() (opts []Option) {
 					opts = append(opts,
 						WithName("test-with-new"),
-						WithTracerProvider(zipkinProvider(t)), WithPropagator(b3.New()),
+						WithTracerProvider(stdoutProvider(t)), WithPropagator(b3.New()),
 						WithMeterProvider(prometheusProvider(t)),
 						WithResourceAttributes(map[string]string{"test": "test"}),
 						WithResource(resource.NewSchemaless(Attribute("attr1", "attr1"))),
@@ -140,7 +141,7 @@ func TestNewConfig(t *testing.T) {
 					opts = append(opts,
 						WithResourceAttributes(map[string]string{"test": "test"}),
 						WithResource(resource.NewSchemaless(Attribute("attr1", "attr1"))),
-						WithTracerProviderOptions(zipkinProviderOptions(t)...), WithPropagator(b3.New()),
+						WithTracerProviderOptions(stdoutProviderOptions(t)...), WithPropagator(b3.New()),
 						WithMeterProviderOptions(prometheusProviderOptions(t)...),
 					)
 					return
@@ -178,21 +179,18 @@ func TestNewConfig(t *testing.T) {
 	}
 }
 
-func zipkinProviderOptions(t *testing.T) []sdktrace.TracerProviderOption {
-	// Create a Zipkin exporter
-	exporter, err := zipkin.New("")
+func stdoutProviderOptions(t *testing.T) []sdktrace.TracerProviderOption {
+	exporter, err := stdouttrace.New(stdouttrace.WithWriter(io.Discard))
 	require.NoError(t, err)
 	return []sdktrace.TracerProviderOption{
 		sdktrace.WithBatcher(exporter),
 	}
 }
 
-func zipkinProvider(t *testing.T) (*sdktrace.TracerProvider, func(ctx context.Context) error) {
-	// Create a Zipkin exporter
-	exporter, err := zipkin.New("")
+func stdoutProvider(t *testing.T) (*sdktrace.TracerProvider, func(ctx context.Context) error) {
+	exporter, err := stdouttrace.New(stdouttrace.WithWriter(io.Discard))
 	require.NoError(t, err)
 
-	// Create a trace provider with the exporter
 	tp := sdktrace.NewTracerProvider(
 		sdktrace.WithBatcher(exporter),
 	)
